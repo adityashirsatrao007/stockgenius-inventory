@@ -1,0 +1,13 @@
+{
+  "name": "adityashirsatrao007/stockgenius-inventory",
+  "description": "StockGenius - Inventory Management System with AI Analytics",
+  "type": "project",
+  "require": {
+    "php": ">=8.0",
+    "ext-mysqli": "*",
+    "ext-mbstring": "*"
+  },
+  "autoload": {
+    "files": ["config.php"]
+  }
+}

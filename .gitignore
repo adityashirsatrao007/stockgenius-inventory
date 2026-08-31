@@ -14,3 +14,5 @@ uploads/*
 *.swp
 *.swo
 *~
+composer.lock
+vendor/
