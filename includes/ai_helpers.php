@@ -37,22 +37,25 @@ function forecastDemand($monthly_sales, $months_ahead = 1) {
  */
 function identifyDeadStock($conn, $days_threshold = 90) {
     $result = $conn->query("
-        SELECT p.*, c.name as category_name,
-               COALESCE(last_movement.latest, p.created_at) as last_activity,
-               EXTRACT(EPOCH FROM (NOW() - COALESCE(last_movement.latest, p.created_at)))/86400 as days_inactive,
-               (p.selling_price * p.quantity) as locked_capital
-        FROM products p
-        LEFT JOIN categories c ON p.category_id = c.id
-        LEFT JOIN (
-            SELECT product_id, MAX(created_at) as latest 
-            FROM stock_movements 
-            GROUP BY product_id
-        ) last_movement ON p.id = last_movement.product_id
-        WHERE p.quantity > 0
-        HAVING days_inactive > $days_threshold
+        SELECT * FROM (
+            SELECT p.*, c.name as category_name,
+                   COALESCE(last_movement.latest, p.created_at) as last_activity,
+                   EXTRACT(EPOCH FROM (NOW() - COALESCE(last_movement.latest, p.created_at)))/86400 as days_inactive,
+                   (p.selling_price * p.quantity) as locked_capital
+            FROM products p
+            LEFT JOIN categories c ON p.category_id = c.id
+            LEFT JOIN (
+                SELECT product_id, MAX(created_at) as latest 
+                FROM stock_movements 
+                GROUP BY product_id
+            ) last_movement ON p.id = last_movement.product_id
+            WHERE p.quantity > 0
+        ) sub
+        WHERE days_inactive > $days_threshold
         ORDER BY days_inactive DESC
     ");
     
+    if (!$result) return [];
     return $result->fetch_all(PDO::FETCH_ASSOC);
 }
 
@@ -64,16 +67,18 @@ function suggestReorder($conn, $lead_time_days = 7) {
     // get products with their recent sales data
     $products = $conn->query("
         SELECT p.*, c.name as category_name,
-               (SELECT SUM(quantity) FROM stock_movements 
+               (SELECT COALESCE(SUM(quantity), 0) FROM stock_movements 
                 WHERE product_id = p.id AND type = 'out' 
                 AND created_at >= NOW() - INTERVAL '30 days') as monthly_sales,
-               (SELECT SUM(quantity) FROM stock_movements 
+               (SELECT COALESCE(SUM(quantity), 0) FROM stock_movements 
                 WHERE product_id = p.id AND type = 'out' 
                 AND created_at >= NOW() - INTERVAL '7 days') as weekly_sales
         FROM products p
         LEFT JOIN categories c ON p.category_id = c.id
         ORDER BY p.name
     ");
+    
+    if (!$products) return [];
     
     $suggestions = [];
     while ($product = $products->fetch_assoc()) {
@@ -160,15 +165,16 @@ function categoryPerformance($conn) {
     $result = $conn->query("
         SELECT c.name as category,
                COUNT(p.id) as product_count,
-               SUM(p.quantity) as total_units,
-               SUM(p.selling_price * p.quantity) as stock_value,
-               AVG(p.selling_price) as avg_price
+               COALESCE(SUM(p.quantity), 0) as total_units,
+               COALESCE(SUM(p.selling_price * p.quantity), 0) as stock_value,
+               COALESCE(AVG(p.selling_price), 0) as avg_price
         FROM categories c
         LEFT JOIN products p ON c.id = p.category_id
         GROUP BY c.id, c.name
         ORDER BY stock_value DESC
     ");
     
+    if (!$result) return [];
     return $result->fetch_all(PDO::FETCH_ASSOC);
 }
 
@@ -181,7 +187,10 @@ function abcAnalysis($conn) {
         SELECT p.name, p.sku, (p.selling_price * p.quantity) as stock_value
         FROM products p
         ORDER BY stock_value DESC
-    ")->fetch_all(PDO::FETCH_ASSOC);
+    ");
+    
+    if (!$products) return [];
+    $products = $products->fetch_all(PDO::FETCH_ASSOC);
     
     $total_value = array_sum(array_column($products, 'stock_value'));
     if ($total_value == 0) return [];

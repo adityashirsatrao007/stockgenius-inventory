@@ -16,7 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                   VALUES ('$name','$sku',$category_id,'$description',$cost_price,$selling_price,$quantity,$min_stock,'$unit')");
     
     if ($quantity > 0) {
-        $product_id = $conn->insert_id;
+        $product_id = $conn->insert_id();
         $conn->query("INSERT INTO stock_movements (product_id, type, quantity, reference, user_id) VALUES ($product_id,'in',$quantity,'Initial stock',{$_SESSION['user_id']})");
     }
     
