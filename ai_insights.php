@@ -20,7 +20,7 @@ $allProducts = $conn->query("
 
 // Stock movement summary
 $monthlyMovements = $conn->query("
-    SELECT DATE_FORMAT(created_at, '%Y-%m') as month_key,
+    SELECT TO_CHAR(created_at, 'YYYY-MM') as month_key,
            type,
            SUM(quantity) as total_qty,
            COUNT(*) as movement_count
@@ -28,7 +28,7 @@ $monthlyMovements = $conn->query("
     GROUP BY month_key, type
     ORDER BY month_key ASC
 ");
-$movements = $monthlyMovements->fetch_all(MYSQLI_ASSOC);
+$movements = $monthlyMovements->fetch_all(PDO::FETCH_ASSOC);
 ?>
 
 <h2>AI Insights & Analytics</h2>

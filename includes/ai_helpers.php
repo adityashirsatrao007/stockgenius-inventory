@@ -39,7 +39,7 @@ function identifyDeadStock($conn, $days_threshold = 90) {
     $result = $conn->query("
         SELECT p.*, c.name as category_name,
                COALESCE(last_movement.latest, p.created_at) as last_activity,
-               DATEDIFF(NOW(), COALESCE(last_movement.latest, p.created_at)) as days_inactive,
+               EXTRACT(EPOCH FROM (NOW() - COALESCE(last_movement.latest, p.created_at)))/86400 as days_inactive,
                (p.selling_price * p.quantity) as locked_capital
         FROM products p
         LEFT JOIN categories c ON p.category_id = c.id
@@ -53,7 +53,7 @@ function identifyDeadStock($conn, $days_threshold = 90) {
         ORDER BY days_inactive DESC
     ");
     
-    return $result->fetch_all(MYSQLI_ASSOC);
+    return $result->fetch_all(PDO::FETCH_ASSOC);
 }
 
 /**
@@ -66,10 +66,10 @@ function suggestReorder($conn, $lead_time_days = 7) {
         SELECT p.*, c.name as category_name,
                (SELECT SUM(quantity) FROM stock_movements 
                 WHERE product_id = p.id AND type = 'out' 
-                AND created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)) as monthly_sales,
+                AND created_at >= NOW() - INTERVAL '30 days') as monthly_sales,
                (SELECT SUM(quantity) FROM stock_movements 
                 WHERE product_id = p.id AND type = 'out' 
-                AND created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)) as weekly_sales
+                AND created_at >= NOW() - INTERVAL '7 days') as weekly_sales
         FROM products p
         LEFT JOIN categories c ON p.category_id = c.id
         ORDER BY p.name
@@ -169,7 +169,7 @@ function categoryPerformance($conn) {
         ORDER BY stock_value DESC
     ");
     
-    return $result->fetch_all(MYSQLI_ASSOC);
+    return $result->fetch_all(PDO::FETCH_ASSOC);
 }
 
 /**
@@ -181,7 +181,7 @@ function abcAnalysis($conn) {
         SELECT p.name, p.sku, (p.selling_price * p.quantity) as stock_value
         FROM products p
         ORDER BY stock_value DESC
-    ")->fetch_all(MYSQLI_ASSOC);
+    ")->fetch_all(PDO::FETCH_ASSOC);
     
     $total_value = array_sum(array_column($products, 'stock_value'));
     if ($total_value == 0) return [];
