@@ -1,0 +1,16 @@
+# Inventory Management System
+# added this after learning about .gitignore the hard way
+# don't commit your .env file people
+
+node_modules/
+.env
+.DS_Store
+Thumbs.db
+*.log
+uploads/*
+!uploads/.gitkeep
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
