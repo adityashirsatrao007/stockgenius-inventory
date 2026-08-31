@@ -12,6 +12,12 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     if ($type == 'in') {
         $conn->query("UPDATE products SET quantity = quantity + $quantity WHERE id = $product_id");
     } else {
+        // check sufficient stock before dispatch
+        $prod = $conn->query("SELECT quantity FROM products WHERE id = $product_id")->fetch_assoc();
+        if ($prod && $prod['quantity'] < $quantity) {
+            setMessage('error', "Insufficient stock! Available: {$prod['quantity']}, Requested: $quantity");
+            redirect('stock.php');
+        }
         $conn->query("UPDATE products SET quantity = quantity - $quantity WHERE id = $product_id");
     }
     
